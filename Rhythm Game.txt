@@ -1,0 +1,361 @@
+// setSize(600, 400);
+// setFullscreen();
+
+// description
+// rhythm game without rhythm, its more of a timing game
+
+// to-do list
+
+// done
+// ask user to input note color
+// remove println checks after game is finished
+// ask the user for custom settings and they can skip the config and uses default settings
+// add a start game menu
+// implement misses, when the note.getY() + NOTE_WIDTH touches getHeight() (when the note touches the bottom of the screen), miss++
+// OR when the note.getY() touches/goes above getHeight() (when the note leaves screen), miss++
+// use removeAll() after game finishes then add end screen
+
+var startButton;
+var startText;
+var column;
+var key1;
+var key2;
+var key3;
+var key4;
+var noteArray = [];
+var perfect = 0;
+var okay = 0;
+var miss = 0;
+var perfectCount;
+var okayCount;
+var missCount;
+// full audio: https://codehs.com/uploads/ffd3f261f56cdbcc6014e1ae90aba28a
+const perfectSound = new Audio("https://codehs.com/uploads/d06db82cdea75382a5935603da877bee");
+// full audio: https://codehs.com/uploads/3746af00d83fa6f0999c1601d770af95
+const okaySound = new Audio("https://codehs.com/uploads/e7291691aed9708f7f6e1c9264fe9711");
+// full audio: https://codehs.com/uploads/94a94f2c6136448c3d0b511ff307bd14
+const missSound = new Audio("https://codehs.com/uploads/35db6437ad66f0649390a5d13c81529d");
+const yColumn1 = 0;
+const yColumn2 = getWidth() / 4;
+const yColumn3 = getWidth() / 2;
+const yColumn4 = getWidth() / 4 * 3;
+var ended = false;
+
+var NUM_NOTES;
+var noteCount;
+var dy = 5;
+var NOTE_DELAY;
+var NOTE_COLOR;
+var NOTE_DISTANCE;
+var KEY_LENGTH = getWidth() / 4;
+var KEY_WIDTH = 30;
+var NOTE_LENGTH = KEY_LENGTH;
+var NOTE_WIDTH = KEY_WIDTH;
+var KEY_Y = getHeight() - NOTE_WIDTH - KEY_WIDTH;
+var PERFECT_RANGE = NOTE_WIDTH / 3;
+var keyBind1;
+var keyBind2;
+var keyBind3;
+var keyBind4;
+
+function start(){
+    gameSetup();
+}
+
+function restartGame(e){
+    if(ended){
+        clear();
+        removeAll();
+        perfect = 0;
+        okay = 0;
+        miss = 0;
+        gameSetup();
+        ended = false;
+    }
+}
+
+function gameSetup(){
+    println("instructions: ");
+    println("hold Esc to skip settings");
+    println("list of all the colors: https://matplotlib.org/stable/_images/sphx_glr_named_colors_003.png")
+    println("type 'random' for randomized colors");
+    
+    NOTE_COLOR = readLine("Enter note color: ");
+    
+    NOTE_DELAY = readInt("Enter note move delay, the lower the number, the faster the notes move (default 10): ");
+    if(NOTE_DELAY == null){
+        NOTE_DELAY = 10;
+    }
+    
+    NOTE_DISTANCE = readInt("time between each note spawns, the lower the number, the faster the notes spawn (default 300): ");
+    if(NOTE_DISTANCE == null){
+        NOTE_DISTANCE = NOTE_DELAY * 30;
+    }
+    
+    NUM_NOTES = readInt("How many notes (default 20): ");
+    if(NUM_NOTES == null){
+        NUM_NOTES = 20;
+    }
+    noteCount = NUM_NOTES;
+    
+    println("Enter any key");
+    keyBind1 = readLine("Set first key bind (default A): ");
+    if(keyBind1 == null){
+        keyBind1 = 'A';
+    }
+    keyBind2 = readLine("Set second key bind (default S): ");
+    if(keyBind2 == null){
+        keyBind2 = 'S';
+    }
+    keyBind3 = readLine("Set third key bind (default K): ");
+    if(keyBind3 == null){
+        keyBind3 = 'K';
+    }
+    keyBind4 = readLine("Set fourth key bind (default L): ");
+    if(keyBind4 == null){
+        keyBind4 = 'L';
+    }
+    
+    var gameTitle = new Text("Rhythm Game", "40pt Cursive");
+    gameTitle.setPosition(getWidth() / 2 - gameTitle.getWidth() / 2, getHeight() / 3);
+    add(gameTitle);
+    
+    startButton = new Rectangle(130, 40);
+    startButton.setPosition(getWidth() / 2 - startButton.getWidth() / 2, 300);
+    startButton.setColor(Color.black);
+    add(startButton);
+    
+    startText = new Text("Start", "30pt Cursive");
+    startText.setPosition(getWidth()/ 2 - startText.getWidth() / 2, 335);
+    startText.setColor(Color.white);
+    add(startText);
+    
+    mouseClickMethod(pressStart);
+}
+
+function pressStart(e){
+    var elem = getElementAt(e.getX(), e.getY());
+    if(elem != null){
+        if(elem == startText || elem == startButton){
+            startGame();
+        }
+    }
+}
+
+function startGame(){
+    removeAll();
+    
+    addKeys();
+    addColumns();
+    
+    setTimer(spawnNotes, NOTE_DISTANCE);
+    setTimer(moveNotes, NOTE_DELAY);
+    
+    keyDownMethod(hitKey);
+}
+
+function drawColumn(x1, y1, x2, y2){
+    column = new Line(x1, y1, x2, y2);
+    // this makes it so the column always appear on top of other objects
+    column.layer = 2;
+    add(column);
+}
+
+function addColumns(){
+    drawColumn(yColumn2, 0, yColumn2, getHeight());
+    drawColumn(yColumn3, 0, yColumn3, getHeight());
+    drawColumn(yColumn4, 0, yColumn4, getHeight());
+}
+
+function drawKey(length, width, x, y, color){
+    var key = new Rectangle(length, width);
+    key.setPosition(x, y);
+    key.setColor(color);
+    add(key);
+    return key;
+}
+
+function addKeys(){
+    var keyBindText;
+    key1 = drawKey(KEY_LENGTH, KEY_WIDTH, yColumn1, KEY_Y, Color.green);
+    key2 = drawKey(KEY_LENGTH, KEY_WIDTH, yColumn2, KEY_Y, Color.red);
+    key3 = drawKey(KEY_LENGTH, KEY_WIDTH, yColumn3, KEY_Y, Color.yellow);
+    key4 = drawKey(KEY_LENGTH, KEY_WIDTH, yColumn4, KEY_Y, Color.blue);
+    
+    keyBindText = new Text(keyBind1);
+    keyBindText.setPosition(getWidth() / 8 - keyBindText.getWidth() / 2, KEY_Y + keyBindText.getHeight());
+    keyBindText.setColor(Color.white);
+    add(keyBindText);
+    
+    keyBindText = new Text(keyBind2);
+    keyBindText.setPosition(getWidth() / 8 * 3 - keyBindText.getWidth() / 2, KEY_Y + keyBindText.getHeight());
+    keyBindText.setColor(Color.white);
+    add(keyBindText);
+    
+    keyBindText = new Text(keyBind3);
+    keyBindText.setPosition(getWidth() / 8 * 5 - keyBindText.getWidth() / 2, KEY_Y + keyBindText.getHeight());
+    keyBindText.setColor(Color.white);
+    add(keyBindText);
+    
+    keyBindText = new Text(keyBind4);
+    keyBindText.setPosition(getWidth() / 8 * 7 - keyBindText.getWidth() / 2, KEY_Y + keyBindText.getHeight());
+    keyBindText.setColor(Color.white);
+    add(keyBindText);
+}
+
+function setRandomColumn(){
+    // randomizes a random number representing each column
+	var columnGetter = Randomizer.nextInt(1, 4);
+	var randomColumn;
+	if(columnGetter == 1){
+		randomColumn = yColumn1;
+	}else if(columnGetter == 2){
+		randomColumn = yColumn2;
+	}else if(columnGetter == 3){
+		randomColumn = yColumn3;
+	}else{
+	    randomColumn = yColumn4;
+	}
+	
+	return randomColumn;
+}
+
+function spawnNotes(){
+    if(NUM_NOTES > 0){
+        // create a note as a temporary variable
+        var notes = new Rectangle(NOTE_LENGTH, NOTE_WIDTH);
+        notes.setColor(NOTE_COLOR);
+        if(NOTE_COLOR == "random"){
+            notes.setColor(Randomizer.nextColor());
+        } else if(NOTE_COLOR == null){
+            notes.setColor(Color.black);
+        }
+        notes.setPosition(setRandomColumn(), -NOTE_WIDTH);
+        add(notes);
+        // add the note to the array
+        noteArray.push(notes);
+        
+        NUM_NOTES--;
+    }
+}
+
+
+function moveNotes(){
+    // goes through every note in the array and moves it downwards
+    for(var i = 0; i < noteArray.length; i++){
+        noteArray[i].move(0, dy);
+        // remove notes that are missed and remove them from the array
+        if(noteArray[i].getY() > getHeight()){
+            miss++;
+            missSound.play();
+            remove(noteArray[i]);
+            noteArray.remove(i);
+            noteCount--;
+        }
+    }
+    endGame();
+}
+
+function hitKey(e){
+    // if the note on top of the key is within 10 pixels out of the key it will still be counted as a perfect
+    // 10 is the default PERFECT_RANGE (NOTE_WIDTH / 3);
+    for(var i = 0; i < noteArray.length; i++){
+        if(KEY_Y - PERFECT_RANGE <= noteArray[i].getY() && KEY_Y + KEY_WIDTH + PERFECT_RANGE >= noteArray[i].getY() + NOTE_WIDTH){
+            if(e.keyCode == Keyboard.letter(keyBind1) && key1.getX() == noteArray[i].getX()){
+                perfect++;
+                perfectSound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            } else if(e.keyCode == Keyboard.letter(keyBind2) && key2.getX() == noteArray[i].getX()){
+                perfect++;
+                perfectSound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            } else if(e.keyCode == Keyboard.letter(keyBind3) && key3.getX() == noteArray[i].getX()){
+                perfect++;
+                perfectSound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            } else if(e.keyCode == Keyboard.letter(keyBind4) && key4.getX() == noteArray[i].getX()){
+                perfect++;
+                perfectSound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            }
+        // if the note is out of the PERFECT_RANGE, while still on the key, it counts as an okay
+        } else if(KEY_Y - PERFECT_RANGE > noteArray[i].getY() && KEY_Y - PERFECT_RANGE < noteArray[i].getY() + NOTE_WIDTH || KEY_Y + KEY_WIDTH + PERFECT_RANGE < noteArray[i].getY() + NOTE_WIDTH && KEY_Y + KEY_WIDTH + PERFECT_RANGE > noteArray[i].getY()){
+            if(e.keyCode == Keyboard.letter(keyBind1) && key1.getX() == noteArray[i].getX()){
+                okay++;
+                okaySound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            }
+            if(e.keyCode == Keyboard.letter(keyBind2) && key2.getX() == noteArray[i].getX()){
+                okay++;
+                okaySound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            }
+            if(e.keyCode == Keyboard.letter(keyBind3) && key3.getX() == noteArray[i].getX()){
+                okay++;
+                okaySound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            }
+            if(e.keyCode == Keyboard.letter(keyBind4) && key4.getX() == noteArray[i].getX()){
+                okay++;
+                okaySound.play();
+                remove(noteArray[i]);
+                noteArray.remove(i);
+                noteCount--;
+            }
+        }
+    }
+}
+
+function endGame(){
+    if(noteCount == 0){
+        endScreen();
+    }
+}
+
+function endScreen(){
+    removeAll();
+    ended = true;
+    // check and delete every note
+    for(var i = 0; i < noteArray.length; i++){
+        remove(noteArray[i]);
+    }
+    // stop timers
+    stopTimer(spawnNotes);
+    stopTimer(moveNotes);
+    // display stats and texts
+    var showStats = new Text("Your stats:", "30pt Arial");
+    showStats.setPosition(getWidth() / 2 - showStats.getWidth() / 2, 0 + showStats.getHeight() * 2);
+    add(showStats);
+    mouseDownMethod(showStats);
+    
+    perfectCount = new Text("PERFECT: " + perfect);
+    perfectCount.setPosition(getWidth() / 2 - perfectCount.getWidth() / 2, getHeight() / 10 * 3 + perfectCount.getHeight() / 2);
+    add(perfectCount);
+    
+    okayCount = new Text("OKAY: " + okay);
+    okayCount.setPosition(getWidth() / 2 - okayCount.getWidth() / 2, getHeight() / 10 * 5 + okayCount.getHeight() / 2);
+    add(okayCount);
+    
+    missCount = new Text("MISS: " + miss);
+    missCount.setPosition(getWidth() / 2 - missCount.getWidth() / 2, getHeight() / 10 * 7 + missCount.getHeight() / 2);
+    add(missCount);
+    
+    var restartText = new Text("Click anywhere to restart game");
+    restartText.setPosition(getWidth() / 2 - restartText.getWidth() / 2, getHeight() - restartText.getHeight());
+    add(restartText);
+    mouseDownMethod(restartGame);
+}
